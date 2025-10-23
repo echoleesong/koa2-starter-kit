@@ -1,0 +1,291 @@
+---
+description: Koa2 项目部署与运维规范
+alwaysApply: false
+---
+
+# 部署与运维
+
+## 1. 项目配置
+
+### 1.1 环境变量管理
+
+使用 dotenv 管理配置，将敏感信息存储在 `.env` 文件中：
+
+```bash
+# 应用配置
+NODE_ENV=development
+PORT=3000
+APP_NAME=koa2-starter-kit
+
+# 数据库配置
+DB_HOST=localhost
+DB_PORT=3306
+DB_NAME=koa2_dev
+DB_USER=root
+DB_PASSWORD=password
+
+# JWT 配置
+JWT_SECRET=your-secret-key
+JWT_EXPIRES_IN=24h
+
+# 日志配置
+LOG_LEVEL=debug
+LOG_DIR=./logs
+
+# Redis 配置（可选）
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_PASSWORD=
+
+# 短信服务配置（可选）
+SMS_ACCESS_KEY=
+SMS_ACCESS_SECRET=
+```
+
+**注意事项**：
+- `.env` 文件不应提交到版本控制系统
+- 提供 `.env.example` 作为模板
+- 生产环境使用环境变量或密钥管理服务
+
+### 1.2 路径别名配置
+
+在 `jsconfig.json` 中配置路径映射：
+
+```json
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@api/*": ["src/api/*"],
+      "@db/*": ["src/db/*"],
+      "@utils/*": ["src/utils/*"],
+      "@middleware/*": ["src/middleware/*"],
+      "@config/*": ["src/config/*"]
+    }
+  },
+  "exclude": ["node_modules"]
+}
+```
+
+### 1.3 数据库迁移管理
+
+使用 Sequelize CLI 管理数据库版本：
+
+```bash
+# 创建迁移文件
+npx sequelize-cli migration:generate --name create-users-table
+
+# 执行迁移
+npx sequelize-cli db:migrate
+
+# 回滚迁移
+npx sequelize-cli db:migrate:undo
+
+# 创建种子文件
+npx sequelize-cli seed:generate --name demo-users
+
+# 执行种子文件
+npx sequelize-cli db:seed:all
+```
+
+## 2. 多环境配置
+
+### 2.1 环境类型
+
+- **development**: 开发环境
+- **test**: 测试环境
+- **production**: 生产环境
+
+### 2.2 数据库配置示例
+
+```javascript
+// src/db/config.js
+require('dotenv').config();
+
+module.exports = {
+  development: {
+    username: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT || 3306,
+    dialect: 'mysql',
+    logging: console.log,
+    timezone: '+08:00'
+  },
+  test: {
+    username: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: `${process.env.DB_NAME}_test`,
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT || 3306,
+    dialect: 'mysql',
+    logging: false,
+    timezone: '+08:00'
+  },
+  production: {
+    username: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+    host: process.env.DB_HOST,
+    port: process.env.DB_PORT || 3306,
+    dialect: 'mysql',
+    logging: false,
+    timezone: '+08:00',
+    pool: {
+      max: 10,
+      min: 0,
+      acquire: 30000,
+      idle: 10000
+    }
+  }
+};
+```
+
+## 3. 部署流程
+
+### 3.1 生产环境部署
+
+```bash
+# 1. 克隆代码
+git clone <repository-url>
+cd koa2-starter-kit
+
+# 2. 安装依赖
+npm ci
+
+# 3. 配置环境变量
+cp .env.example .env
+# 编辑 .env 文件，填入生产环境配置
+
+# 4. 执行数据库迁移
+NODE_ENV=production npx sequelize-cli db:migrate
+
+# 5. 构建（如果使用 TypeScript）
+npm run build
+
+# 6. 启动应用
+NODE_ENV=production npm start
+```
+
+### 3.2 使用 PM2 部署
+
+```bash
+# 安装 PM2
+npm install -g pm2
+
+# 启动应用
+pm2 start src/app.js --name koa2-app
+
+# 查看日志
+pm2 logs koa2-app
+
+# 重启应用
+pm2 restart koa2-app
+
+# 停止应用
+pm2 stop koa2-app
+
+# 删除应用
+pm2 delete koa2-app
+```
+
+### 3.3 PM2 配置文件
+
+```javascript
+// ecosystem.config.js
+module.exports = {
+  apps: [{
+    name: 'koa2-app',
+    script: './src/app.js',
+    instances: 'max',
+    exec_mode: 'cluster',
+    env: {
+      NODE_ENV: 'production',
+      PORT: 3000
+    },
+    error_file: './logs/pm2-error.log',
+    out_file: './logs/pm2-out.log',
+    log_date_format: 'YYYY-MM-DD HH:mm:ss',
+    merge_logs: true,
+    autorestart: true,
+    watch: false,
+    max_memory_restart: '1G'
+  }]
+};
+```
+
+## 4. 运维监控
+
+### 4.1 健康检查接口
+
+```javascript
+// 健康检查端点
+router.get('/health', async (ctx) => {
+  try {
+    // 检查数据库连接
+    await sequelize.authenticate();
+    
+    ctx.status = 200;
+    ctx.body = {
+      success: true,
+      status: 'healthy',
+      timestamp: new Date().toISOString(),
+      uptime: process.uptime(),
+      memory: process.memoryUsage()
+    };
+  } catch (error) {
+    ctx.status = 503;
+    ctx.body = {
+      success: false,
+      status: 'unhealthy',
+      error: error.message
+    };
+  }
+});
+```
+
+### 4.2 日志监控
+
+- 使用 Winston 记录应用日志
+- 日志文件按天轮转，保留 90 天
+- 错误日志单独存储，便于快速定位问题
+- 建议接入日志分析平台（如 ELK、Grafana Loki）
+
+### 4.3 性能监控
+
+- 监控接口响应时间
+- 监控数据库查询性能
+- 监控内存使用情况
+- 设置告警规则，及时发现问题
+
+## 5. 备份与恢复
+
+### 5.1 数据库备份
+
+```bash
+# 手动备份
+mysqldump -h localhost -u root -p koa2_prod > backup_$(date +%Y%m%d_%H%M%S).sql
+
+# 定时备份（crontab）
+0 2 * * * mysqldump -h localhost -u root -p'password' koa2_prod > /backup/koa2_$(date +\%Y\%m\%d).sql
+```
+
+### 5.2 数据恢复
+
+```bash
+# 恢复数据库
+mysql -h localhost -u root -p koa2_prod < backup_20250127_020000.sql
+```
+
+## 6. 安全建议
+
+- 使用 HTTPS 加密传输
+- 启用 CORS 跨域限制
+- 实施 SQL 注入防护
+- 启用请求限流（Rate Limiting）
+- 定期更新依赖包，修复安全漏洞
+- 生产环境隐藏错误堆栈信息
+- 使用强密码策略
+- 定期备份数据

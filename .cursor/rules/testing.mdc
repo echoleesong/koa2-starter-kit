@@ -1,0 +1,147 @@
+---
+description: Koa2 项目测试规范
+alwaysApply: false
+---
+
+# 测试规范
+
+## 1. 单元测试
+
+- **测试框架**: 使用 Jest 编写单元测试
+- **测试范围**: 覆盖 Service 层核心业务逻辑
+- **测试文件命名**: `*.test.js`
+- **最低覆盖率要求**: 70%
+
+### 1.1 单元测试示例
+
+```javascript
+const userService = require('../src/api/user/user.service');
+const { User } = require('../src/db/models');
+
+// Mock 数据库模型
+jest.mock('../src/db/models');
+
+describe('User Service', () => {
+  describe('createUser', () => {
+    it('应该成功创建用户', async () => {
+      const userData = {
+        username: 'testuser',
+        email: 'test@example.com',
+        password: 'password123'
+      };
+      
+      const mockUser = { id: 1, ...userData };
+      User.create.mockResolvedValue(mockUser);
+      
+      const result = await userService.createUser(userData);
+      
+      expect(result).toEqual(mockUser);
+      expect(User.create).toHaveBeenCalledWith(userData);
+    });
+    
+    it('应该处理创建用户失败的情况', async () => {
+      const userData = { username: 'testuser' };
+      User.create.mockRejectedValue(new Error('数据库错误'));
+      
+      await expect(userService.createUser(userData))
+        .rejects.toThrow('数据库错误');
+    });
+  });
+});
+```
+
+### 1.2 单元测试最佳实践
+
+- 测试命名清晰，使用 "应该..." 描述测试意图
+- 使用 Mock 隔离外部依赖（数据库、第三方服务）
+- 测试边界条件和异常情况
+- 保持测试独立，避免测试间相互依赖
+- 使用 beforeEach/afterEach 清理测试环境
+
+## 2. 集成测试
+
+- **测试工具**: 使用 Supertest 测试 API 接口
+- **测试范围**: 覆盖主要业务流程
+- **测试环境**: 使用独立的测试数据库
+- **测试文件命名**: `*.integration.test.js`
+- **最低覆盖率要求**: 60%
+
+### 2.1 集成测试示例
+
+```javascript
+const request = require('supertest');
+const app = require('../src/app');
+const { sequelize } = require('../src/db');
+
+describe('User API', () => {
+  beforeAll(async () => {
+    // 初始化测试数据库
+    await sequelize.sync({ force: true });
+  });
+  
+  afterAll(async () => {
+    // 关闭数据库连接
+    await sequelize.close();
+  });
+  
+  describe('POST /users/create', () => {
+    it('应该成功创建用户', async () => {
+      const userData = {
+        username: 'testuser',
+        email: 'test@example.com',
+        password: 'password123'
+      };
+      
+      const response = await request(app.callback())
+        .post('/users/create')
+        .send(userData)
+        .expect(200);
+      
+      expect(response.body.success).toBe(true);
+      expect(response.body.data).toHaveProperty('id');
+      expect(response.body.data.username).toBe(userData.username);
+    });
+    
+    it('应该返回 400 错误当缺少必填参数', async () => {
+      const response = await request(app.callback())
+        .post('/users/create')
+        .send({ username: 'testuser' })
+        .expect(400);
+      
+      expect(response.body.success).toBe(false);
+    });
+  });
+});
+```
+
+### 2.2 集成测试最佳实践
+
+- 使用独立的测试数据库，避免污染生产数据
+- 每次测试前清理数据，确保测试可重复
+- 测试完整的请求-响应流程
+- 验证响应格式和状态码
+- 测试认证和权限控制
+- 覆盖正常流程和异常流程
+
+## 3. 测试运行
+
+```bash
+# 运行所有测试
+npm test
+
+# 运行单元测试
+npm run test:unit
+
+# 运行集成测试
+npm run test:integration
+
+# 查看测试覆盖率
+npm run test:coverage
+```
+
+## 4. 测试覆盖率要求
+
+- **Service 层**: ≥ 70%
+- **Controller 层**: ≥ 60%
+- **工具函数**: ≥ 80%
+- **整体覆盖率**: ≥ 65%

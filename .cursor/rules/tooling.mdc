@@ -1,0 +1,183 @@
+---
+description: Koa2 项目工具链与代码质量规范
+alwaysApply: false
+---
+
+# 工具链与代码质量
+
+## 1. 开发工具
+
+- **ESLint**: 代码质量检查工具
+- **Prettier**: 代码格式化工具
+- **Husky**: Git hooks 管理工具
+- **Nodemon**: 开发环境热重载工具
+- **Jest**: 单元测试框架
+- **TypeScript**: 强类型语言
+
+## 2. API 文档
+
+- **Swagger**: 自动生成交互式 API 文档
+- **JSDoc注释**: 为 Swagger 提供接口描述
+- **文档访问路径**: `/api-docs`
+
+### 2.1 Swagger 注释示例
+
+```javascript
+/**
+ * @swagger
+ * /users/create:
+ *   post:
+ *     summary: 创建用户
+ *     tags: [User]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - username
+ *               - email
+ *               - password
+ *             properties:
+ *               username:
+ *                 type: string
+ *                 description: 用户名
+ *               email:
+ *                 type: string
+ *                 description: 邮箱
+ *               password:
+ *                 type: string
+ *                 description: 密码
+ *     responses:
+ *       200:
+ *         description: 用户创建成功
+ *       400:
+ *         description: 参数错误
+ */
+const createUser = async (ctx) => {
+  // 实现代码
+};
+```
+
+## 3. 安全与加密
+
+- **dotenv**: 环境变量管理
+- **jsonwebtoken**: JWT 令牌生成与验证
+- **bcrypt**: 密码哈希加密库
+
+### 3.1 JWT 使用示例
+
+```javascript
+const jwt = require('jsonwebtoken');
+
+// 生成 Token
+const generateToken = (payload) => {
+  return jwt.sign(payload, process.env.JWT_SECRET, {
+    expiresIn: '24h'
+  });
+};
+
+// 验证 Token
+const verifyToken = (token) => {
+  try {
+    return jwt.verify(token, process.env.JWT_SECRET);
+  } catch (error) {
+    throw new Error('Token 无效或已过期');
+  }
+};
+```
+
+### 3.2 密码加密示例
+
+```javascript
+const bcrypt = require('bcrypt');
+
+// 加密密码
+const hashPassword = async (password) => {
+  const salt = await bcrypt.genSalt(10);
+  return await bcrypt.hash(password, salt);
+};
+
+// 验证密码
+const comparePassword = async (password, hashedPassword) => {
+  return await bcrypt.compare(password, hashedPassword);
+};
+```
+
+## 4. 代码质量
+
+在完成代码编写后，应进行代码质量检查，确保代码符合规范和最佳实践。
+
+### 4.1 ESLint 配置
+
+```javascript
+module.exports = {
+  env: {
+    node: true,
+    es2021: true,
+    jest: true
+  },
+  extends: [
+    'eslint:recommended',
+    'plugin:prettier/recommended'
+  ],
+  parserOptions: {
+    ecmaVersion: 12,
+    sourceType: 'module'
+  },
+  rules: {
+    'no-console': process.env.NODE_ENV === 'production' ? 'warn' : 'off',
+    'no-unused-vars': 'warn',
+    'prefer-const': 'error'
+  }
+};
+```
+
+### 4.2 Prettier 配置
+
+```json
+{
+  "semi": true,
+  "trailingComma": "es5",
+  "singleQuote": true,
+  "printWidth": 100,
+  "tabWidth": 2,
+  "arrowParens": "always"
+}
+```
+
+### 4.3 Husky Git Hooks
+
+```json
+{
+  "husky": {
+    "hooks": {
+      "pre-commit": "lint-staged",
+      "commit-msg": "commitlint -E HUSKY_GIT_PARAMS"
+    }
+  },
+  "lint-staged": {
+    "*.js": [
+      "eslint --fix",
+      "prettier --write"
+    ]
+  }
+}
+```
+
+## 5. 代码检查命令
+
+```bash
+# ESLint 检查
+npm run lint
+
+# ESLint 自动修复
+npm run lint:fix
+
+# Prettier 格式化
+npm run format
+
+# 代码质量检查（包含 lint 和 format）
+npm run quality
+```

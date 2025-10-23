@@ -1,0 +1,175 @@
+---
+description: Koa2 项目数据库与模型设计规范
+alwaysApply: true
+---
+
+# 数据库与模型规范
+
+## 1. 数据库命名规范（蛇形命名）
+- **表名**: `tb_` + 蛇形命名，如 `tb_user`, `tb_user_role`
+- **字段名**: 蛇形命名，如 `user_id`, `created_at`, `phone_number`
+- **索引名**: `idx_` + 字段名，如 `idx_user_id`
+- **唯一索引**: `uk_` + 字段名，如 `uk_username`
+
+## 2. 模型命名规范（驼峰命名）
+- **模型名**: PascalCase，如 `User`, `UserRole`
+- **字段名**: camelCase，如 `userId`, `createdAt`, `phoneNumber`
+- **关联名**: camelCase，如 `user`, `roles`, `permissions`
+
+所有驼峰命名的字段**必须**添加 `field` 属性映射到数据库的蛇形命名。
+
+```javascript
+// ✅ 正确
+phoneNumber: {
+  type: DataTypes.STRING(20),
+  field: 'phone_number',  // 必须添加
+  comment: '手机号码'
+}
+
+// ❌ 错误
+phoneNumber: {
+  type: DataTypes.STRING(20),
+  // 缺少 field 映射，Sequelize 会尝试使用 phoneNumber 查询，导致字段不存在错误
+  comment: '手机号码'
+}
+```
+
+## 3. 数据库事务使用规范
+
+**重要原则**：所有涉及多表操作或关键业务逻辑的操作**必须使用事务**，确保数据一致性。
+
+### 3.1. 必须使用事务的场景
+- 多表数据操作（如创建用户同时创建用户资料）
+- 涉及金额变动的操作（如转账、充值、扣费）
+- 库存变更操作（如下单扣减库存）
+- 关键业务流程（如订单创建、退款处理）
+- 同一表的多次写操作且有依赖关系
+
+### 3.2. 事务使用方式
+
+**非托管事务**
+```javascript
+const { sequelize } = require('../db');
+
+const createUserWithProfile = async (userData, profileData) => {
+  // 开启事务
+  const t = await sequelize.transaction();
+  
+  try {
+    // 创建用户
+    const user = await User.create(userData, { transaction: t });
+    
+    // 创建用户资料
+    const profile = await UserProfile.create({
+      ...profileData,
+      userId: user.id
+    }, { transaction: t });
+    
+    // 提交事务
+    await t.commit();
+    
+    return { user, profile };
+  } catch (error) {
+    // 回滚事务
+    await t.rollback();
+    throw error;
+  }
+};
+```
+
+### 3.3. 事务隔离级别
+
+Sequelize 支持以下隔离级别，根据业务需求选择：
+
+```javascript
+const { Transaction } = require('sequelize');
+
+// READ UNCOMMITTED - 读未提交（不推荐）
+const t = await sequelize.transaction({
+  isolationLevel: Transaction.ISOLATION_LEVELS.READ_UNCOMMITTED
+});
+
+// READ COMMITTED - 读已提交（默认，推荐）
+const t = await sequelize.transaction({
+  isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED
+});
+
+// REPEATABLE READ - 可重复读（MySQL 默认）
+const t = await sequelize.transaction({
+  isolationLevel: Transaction.ISOLATION_LEVELS.REPEATABLE_READ
+});
+
+// SERIALIZABLE - 串行化（最高隔离级别）
+const t = await sequelize.transaction({
+  isolationLevel: Transaction.ISOLATION_LEVELS.SERIALIZABLE
+});
+```
+
+### 3.4. 完整示例：订单创建
+
+```javascript
+const createOrder = async (orderData, orderItems) => {
+  const t = await sequelize.transaction();
+  
+  try {
+    // 1. 创建订单
+    const order = await Order.create({
+      userId: orderData.userId,
+      totalAmount: orderData.totalAmount,
+      status: 'pending'
+    }, { transaction: t });
+    
+    // 2. 创建订单明细
+    const items = await Promise.all(
+      orderItems.map(item => 
+        OrderItem.create({
+          orderId: order.id,
+          productId: item.productId,
+          quantity: item.quantity,
+          price: item.price
+        }, { transaction: t })
+      )
+    );
+    
+    // 3. 扣减库存
+    for (const item of orderItems) {
+      const product = await Product.findByPk(item.productId, { 
+        transaction: t,
+        lock: t.LOCK.UPDATE  // 行锁
+      });
+      
+      if (product.stock < item.quantity) {
+        throw new Error(`商品 ${product.name} 库存不足`);
+      }
+      
+      await product.update({
+        stock: product.stock - item.quantity
+      }, { transaction: t });
+    }
+    
+    // 4. 记录日志
+    await OrderLog.create({
+      orderId: order.id,
+      action: 'CREATE',
+      description: '订单创建成功'
+    }, { transaction: t });
+    
+    // 提交事务
+    await t.commit();
+    
+    return { order, items };
+  } catch (error) {
+    // 回滚事务
+    await t.rollback();
+    logger.error('订单创建失败', { error: error.message });
+    throw error;
+  }
+};
+```
+
+### 3.5. 事务最佳实践
+- **事务尽可能短**：只包含必要的数据库操作，避免在事务中执行耗时操作（如网络请求）
+- **异常必须处理**：确保异常时能正确回滚事务
+- **避免死锁**：多表操作时保持一致的访问顺序
+- **使用行锁**：并发场景下使用 `lock` 选项防止数据竞争
+- **日志记录**：事务失败时记录详细日志，便于排查问题

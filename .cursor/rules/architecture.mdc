@@ -1,0 +1,87 @@
+---
+description: Koa2 项目架构与项目结构规范
+alwaysApply: true
+---
+
+# 架构与项目结构
+
+## 1. 技术栈
+- Node.js + Koa2 + Sequelize + MySQL + Typescript + Jest + Redis + PM2
+
+## 2. 架构模式
+项目采用 **分层架构模式 + 函数式编程风格**，主要包含以下层次：
+
+```
+┌─────────────────────────────────────┐
+│            Controller Layer         │  ← 控制器层：处理HTTP请求和响应（纯函数）
+│                                     │     通过 ctx.status 和 ctx.body 直接响应
+├─────────────────────────────────────┤
+│             Service Layer           │  ← 服务层：业务逻辑处理（纯函数）
+├─────────────────────────────────────┤
+│              Model Layer            │  ← 模型层：数据模型定义
+├─────────────────────────────────────┤
+│           Database Layer            │  ← 数据层：MySQL数据库 + Sequelize ORM + Redis
+└─────────────────────────────────────┘
+             ↕                ↕
+      Winston Logger    Swagger Docs
+```
+
+## 3. 目录结构
+```
+src/
+├── api/                    # API 接口层
+│   ├── auth/              # 认证相关接口
+│   └── user/              # 用户相关接口
+│       ├── user.controller.js  # 用户控制器（纯函数）
+│       ├── user.service.js     # 用户服务（纯函数）
+│       └── user.router.js      # 用户路由（仅GET/POST）
+├── app.js                 # 应用入口文件
+├── config/                # 配置文件目录
+│   ├── winston.config.js  # Winston日志配置
+│   └── swagger.config.js  # Swagger文档配置
+├── db/                    # 数据库相关
+│   ├── config.js          # 数据库配置
+│   ├── index.js           # 数据库初始化
+│   ├── migrations/        # 数据库迁移文件
+│   ├── models/            # 数据模型
+│   └── seeders/           # 数据种子文件
+├── middleware/            # 中间件
+│   ├── errorHandler.js    # 错误处理中间件
+│   └── logger.middleware.js  # 日志记录中间件
+├── public/                # 静态资源目录
+├── tests/                 # 测试文件目录
+│   ├── unit/              # 单元测试
+│   └── integration/       # 集成测试
+└── utils/                 # 工具函数
+    ├── logger.js          # Winston日志工具
+    ├── jwt.js             # JWT令牌工具
+    └── sms.js             # 短信服务工具
+```
+
+## 4. 核心文件分析
+
+### 4.1. 应用入口 (`src/app.js`)
+- 负责应用初始化和中间件注册
+- 集成数据库连接测试
+- 注册路由和错误处理中间件
+- 支持环境变量配置
+
+### 4.2. 数据库层 (`src/db/`)
+- **config.js**: 数据库连接配置，支持多环境
+- **index.js**: Sequelize 实例化和模型自动加载
+- **models/user.js**: 用户数据模型定义
+- **migrations/**: 数据库结构版本管理
+  
+### 4.3. API 层 (`src/api/user/`)
+- **user.router.js**: RESTful 路由定义
+- **user.controller.js**: 请求处理和响应格式化
+- **user.service.js**: 业务逻辑和数据操作
+
+### 4.4. 中间件 (`src/middleware/`)
+- **errorHandler.js**: 全局错误处理
+- **logger.middleware.js**: 日志记录中间件
+
+### 4.5. 工具函数 (`src/utils/`)
+- **logger.js**: 日志工具，支持不同日志级别
+- **jwt.js**: JWT 令牌生成和验证
+- **sms.js**: 短信服务工具，支持发送验证码

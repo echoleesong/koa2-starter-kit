@@ -1,0 +1,65 @@
+---
+description: Koa2 项目编程范式与代码风格规范
+alwaysApply: true
+---
+
+# 编程范式与代码风格
+
+## 1. 函数式编程原则
+
+采用**函数式编程写法**（使用 `const` 定义函数，而非 `class` 类），遵循以下原则：
+- **函数式声明**: 使用 `const functionName = () => {}` 而非 `class` 类
+- **不可变性**: 避免直接修改数据，使用对象展开等方式创建新对象
+- **函数组合**: 通过小函数组合实现复杂功能
+- **高阶函数**: 利用 map、filter、reduce 等高阶函数处理数据
+
+## 2. Controller 层规范
+
+- 使用函数式写法定义控制器方法
+- 不直接操作外部状态
+- 通过参数传递依赖，便于测试
+- 使用 Koa2 原生 `ctx.status` 和 `ctx.body` 统一返回格式
+
+**示例**：
+```javascript
+const createUser = async (ctx) => {
+  const userData = ctx.request.body;
+  const result = await userService.createUser(userData);
+  
+  ctx.status = 200;
+  ctx.body = {
+    success: true,
+    code: 200,
+    message: '用户创建成功',
+    data: result,
+    timestamp: new Date().toISOString()
+  };
+};
+```
+
+## 3. Service 层规范
+
+- 编写纯函数业务逻辑
+- 使用函数组合处理复杂逻辑
+- 避免直接修改输入参数
+- 统一错误处理方式
+
+**示例**：
+```javascript
+const createUser = async (userData) => {
+  const user = await User.create(userData);
+  return user;
+};
+```
+
+## 4. 总体开发原则
+
+- **可测试性**：编写可测试的代码，组件应保持单一职责
+- **代码简洁**：保持代码简洁明了，遵循 KISS 原则（保持简单直接）
+- **命名规范**：使用描述性的变量、函数和类名，反映其用途和含义
+- **注释文档**：为复杂逻辑添加注释，编写清晰的文档说明功能和用法
+- **风格一致**：遵循项目或语言的官方风格指南和代码约定
+- **利用生态**：优先使用成熟的库和工具，避免不必要的自定义实现
+- **架构设计**：考虑代码的可维护性、可扩展性和性能需求
+- **版本控制**：编写有意义的提交信息，保持逻辑相关的更改在同一提交中
+- **异常处理**：正确处理边缘情况和错误，提供有用的错误信息

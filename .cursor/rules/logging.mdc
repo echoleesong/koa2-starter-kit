@@ -1,0 +1,88 @@
+---
+description: Koa2 项目日志记录规范
+alwaysApply: false
+---
+
+# 日志记录规范
+
+## 1. 日志级别
+
+- **error**: 系统错误、异常
+- **warn**: 警告信息
+- **info**: 重要业务操作
+- **debug**: 调试信息（仅开发环境）
+
+## 2. 日志格式
+
+使用 Winston 输出 JSON 结构化日志：
+```json
+{
+  "level": "info",
+  "message": "用户创建成功",
+  "timestamp": "2025-01-27T10:30:00.000Z",
+  "userId": "123",
+  "action": "CREATE_USER"
+}
+```
+
+## 3. 日志存储规范
+
+- **存储位置**: `/logs` 目录
+- **文件命名**: 按日期命名，格式为 `YYYY-MM-DD.log`（如 `2025-01-27.log`）
+- **日志轮转**: 按天轮转，每天生成一个新的日志文件
+- **保留期限**: 保留最近 90 天的日志，超过 90 天的日志自动删除
+- **错误日志**: 单独存储在 `YYYY-MM-DD-error.log` 文件中
+
+## 4. Winston 配置示例
+
+```javascript
+const winston = require('winston');
+const path = require('path');
+
+const logger = winston.createLogger({
+  level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+  format: winston.format.combine(
+    winston.format.timestamp(),
+    winston.format.json()
+  ),
+  transports: [
+    // 所有日志
+    new winston.transports.DailyRotateFile({
+      dirname: path.join(__dirname, '../logs'),
+      filename: '%DATE%.log',
+      datePattern: 'YYYY-MM-DD',
+      maxFiles: '90d',  // 保留 90 天
+      zippedArchive: false
+    }),
+    // 错误日志
+    new winston.transports.DailyRotateFile({
+      dirname: path.join(__dirname, '../logs'),
+      filename: '%DATE%-error.log',
+      datePattern: 'YYYY-MM-DD',
+      level: 'error',
+      maxFiles: '90d',  // 保留 90 天
+      zippedArchive: false
+    })
+  ]
+});
+
+// 开发环境控制台输出
+if (process.env.NODE_ENV !== 'production') {
+  logger.add(new winston.transports.Console({
+    format: winston.format.combine(
+      winston.format.colorize(),
+      winston.format.simple()
+    )
+  }));
+}
+
+module.exports = logger;
+```
+
+## 5. 日志记录最佳实践
+
+- **业务关键操作必须记录**: 用户登录、数据修改、支付操作等
+- **包含上下文信息**: userId、requestId、操作类型等，便于问题追踪
+- **敏感信息脱敏**: 密码、手机号、身份证号等需要脱敏处理
+- **异常日志包含堆栈**: 开发环境记录完整堆栈，生产环境仅记录关键信息
+- **避免过度日志**: 不要在循环中记录大量日志，影响性能
