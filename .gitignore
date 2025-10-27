@@ -4,3 +4,9 @@ node_modules
 npm-debug.log
 dist
 doc
+
+# 日志文件（但保留 logs 目录）
+logs/*/*.log
+logs/**/*.log
+logs/*/*.json
+logs/**/*.json

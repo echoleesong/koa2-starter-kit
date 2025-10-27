@@ -30,6 +30,7 @@ alwaysApply: true
 ## 本项目规则文件说明
 本项目使用以下规则文件：
 - core.mdc：核心规范（本文件）
+- typescript.mdc：TypeScript 开发规范 ⭐ **必读**
 - api.mdc：API 接口设计规范
 - architecture.mdc：架构与项目结构规范
 - coding-style.mdc：编程范式与代码风格规范
@@ -40,4 +41,12 @@ alwaysApply: true
 - logging.mdc：日志记录规范
 - testing.mdc：测试规范
 - tooling.mdc：工具链与代码质量规范
+
+## TypeScript 项目说明
+本项目已全面迁移到 TypeScript：
+- ✅ 所有源码使用 TypeScript 编写（.ts 文件）
+- ✅ 完整的类型定义和类型安全
+- ✅ 开发模式使用 ts-node-dev 热重载
+- ✅ 生产模式需要先编译（npm run build）
+- ✅ 遵循函数式编程 + TypeScript 类型注解
 

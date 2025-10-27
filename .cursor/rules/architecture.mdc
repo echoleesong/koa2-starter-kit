@@ -6,7 +6,15 @@ alwaysApply: true
 # 架构与项目结构
 
 ## 1. 技术栈
-- Node.js + Koa2 + Sequelize + MySQL + Typescript + Jest + Redis + PM2
+- **运行时**: Node.js 18+
+- **语言**: TypeScript 5.x
+- **框架**: Koa2
+- **ORM**: Sequelize 6.x
+- **数据库**: MySQL 8.0+
+- **缓存**: Redis (可选)
+- **测试**: Jest
+- **进程管理**: PM2
+- **工具链**: ESLint, Prettier, ts-node-dev
 
 ## 2. 架构模式
 项目采用 **分层架构模式 + 函数式编程风格**，主要包含以下层次：
@@ -26,62 +34,118 @@ alwaysApply: true
       Winston Logger    Swagger Docs
 ```
 
-## 3. 目录结构
+## 3. 目录结构（TypeScript 版本）
 ```
-src/
-├── api/                    # API 接口层
-│   ├── auth/              # 认证相关接口
-│   └── user/              # 用户相关接口
-│       ├── user.controller.js  # 用户控制器（纯函数）
-│       ├── user.service.js     # 用户服务（纯函数）
-│       └── user.router.js      # 用户路由（仅GET/POST）
-├── app.js                 # 应用入口文件
-├── config/                # 配置文件目录
-│   ├── winston.config.js  # Winston日志配置
-│   └── swagger.config.js  # Swagger文档配置
-├── db/                    # 数据库相关
-│   ├── config.js          # 数据库配置
-│   ├── index.js           # 数据库初始化
-│   ├── migrations/        # 数据库迁移文件
-│   ├── models/            # 数据模型
-│   └── seeders/           # 数据种子文件
-├── middleware/            # 中间件
-│   ├── errorHandler.js    # 错误处理中间件
-│   └── logger.middleware.js  # 日志记录中间件
-├── public/                # 静态资源目录
-├── tests/                 # 测试文件目录
-│   ├── unit/              # 单元测试
-│   └── integration/       # 集成测试
-└── utils/                 # 工具函数
-    ├── logger.js          # Winston日志工具
-    ├── jwt.js             # JWT令牌工具
-    └── sms.js             # 短信服务工具
+项目根目录/
+├── src/                   # TypeScript 源码目录
+│   ├── api/              # API 接口层
+│   │   ├── auth/        # 认证相关接口
+│   │   └── user/        # 用户相关接口
+│   │       ├── user.controller.ts  # 用户控制器（纯函数 + 类型）
+│   │       ├── user.service.ts     # 用户服务（纯函数 + 类型）
+│   │       └── user.router.ts      # 用户路由定义
+│   ├── app.ts           # 应用入口文件
+│   ├── config/          # 配置文件目录
+│   │   ├── winston.config.ts  # Winston日志配置
+│   │   └── swagger.config.ts  # Swagger文档配置
+│   ├── db/              # 数据库相关
+│   │   ├── config.ts    # 数据库配置（带类型）
+│   │   ├── index.ts     # 数据库初始化
+│   │   ├── migrations/  # 数据库迁移文件（.js 格式，sequelize-cli 使用）
+│   │   ├── models/      # 数据模型（TypeScript）
+│   │   │   └── user.ts
+│   │   └── seeders/     # 数据种子文件
+│   ├── middleware/      # 中间件
+│   │   ├── errorHandler.ts    # 全局错误处理
+│   │   └── logger.middleware.ts  # 日志记录中间件
+│   ├── public/          # 静态资源目录
+│   ├── types/           # TypeScript 类型定义
+│   │   ├── index.ts    # 公共类型定义
+│   │   ├── models.ts   # 模型类型定义
+│   │   └── env.d.ts    # 环境变量类型声明
+│   ├── tests/           # 测试文件目录
+│   │   ├── unit/       # 单元测试（.test.ts）
+│   │   └── integration/  # 集成测试（.test.ts）
+│   └── utils/           # 工具函数
+│       ├── logger.ts   # Winston日志工具
+│       ├── jwt.ts      # JWT令牌工具
+│       └── sms.ts      # 短信服务工具
+├── dist/                # 编译输出目录（git忽略）
+├── docs/                # 项目文档
+├── node_modules/        # 依赖包
+├── .env                 # 环境变量配置
+├── .eslintrc.json       # ESLint 配置（TypeScript）
+├── .prettierrc          # Prettier 配置
+├── tsconfig.json        # TypeScript 配置
+├── package.json         # 项目配置
+└── README.md            # 项目说明
 ```
 
-## 4. 核心文件分析
+## 4. 核心文件分析（TypeScript 版本）
 
-### 4.1. 应用入口 (`src/app.js`)
+### 4.1. 应用入口 (`src/app.ts`)
+- 使用 TypeScript 编写，完整类型支持
 - 负责应用初始化和中间件注册
 - 集成数据库连接测试
 - 注册路由和错误处理中间件
-- 支持环境变量配置
+- 支持环境变量配置（类型安全）
 
-### 4.2. 数据库层 (`src/db/`)
-- **config.js**: 数据库连接配置，支持多环境
-- **index.js**: Sequelize 实例化和模型自动加载
-- **models/user.js**: 用户数据模型定义
-- **migrations/**: 数据库结构版本管理
+### 4.2. 类型定义层 (`src/types/`) 
+- **index.ts**: 公共类型定义（ApiResponse, UserAttributes 等）
+- **models.ts**: 数据模型类型定义
+- **env.d.ts**: 环境变量类型声明
+- 所有公共类型统一管理，提供完整的类型安全
+
+### 4.3. 数据库层 (`src/db/`)
+- **config.ts**: 数据库连接配置，支持多环境（带类型定义）
+- **index.ts**: Sequelize 实例化和模型自动加载（TypeScript）
+- **models/user.ts**: 用户数据模型定义（使用 TypeScript 类）
+- **migrations/**: 数据库结构版本管理（保持 .js 格式）
   
-### 4.3. API 层 (`src/api/user/`)
-- **user.router.js**: RESTful 路由定义
-- **user.controller.js**: 请求处理和响应格式化
-- **user.service.js**: 业务逻辑和数据操作
+### 4.4. API 层 (`src/api/user/`)
+- **user.router.ts**: RESTful 路由定义（类型安全）
+- **user.controller.ts**: 请求处理和响应格式化（完整类型注解）
+- **user.service.ts**: 业务逻辑和数据操作（纯函数 + 类型）
 
-### 4.4. 中间件 (`src/middleware/`)
-- **errorHandler.js**: 全局错误处理
-- **logger.middleware.js**: 日志记录中间件
+### 4.5. 中间件 (`src/middleware/`)
+- **errorHandler.ts**: 全局错误处理（类型安全的错误处理）
+- **logger.middleware.ts**: 日志记录中间件
 
-### 4.5. 工具函数 (`src/utils/`)
-- **logger.js**: 日志工具，支持不同日志级别
-- **jwt.js**: JWT 令牌生成和验证
-- **sms.js**: 短信服务工具，支持发送验证码
+### 4.6. 工具函数 (`src/utils/`)
+- **logger.ts**: 日志工具，支持不同日志级别
+- **jwt.ts**: JWT 令牌生成和验证（类型安全）
+- **sms.ts**: 短信服务工具，支持发送验证码
+
+### 4.7. 编译输出 (`dist/`)
+- TypeScript 编译后的 JavaScript 代码
+- 生产环境运行 dist/ 中的代码
+- 开发环境使用 ts-node-dev 直接运行 .ts 文件
+
+## 5. TypeScript 配置
+
+### 5.1. tsconfig.json
+```json
+{
+  "compilerOptions": {
+    "target": "ES2020",              // 编译目标
+    "module": "commonjs",            // 模块系统
+    "outDir": "./dist",              // 输出目录
+    "rootDir": "./src",              // 源码目录
+    "strict": true,                  // 严格模式
+    "esModuleInterop": true,         // ESM 互操作
+    "experimentalDecorators": true   // 装饰器支持
+  }
+}
+```
+
+### 5.2. 开发与生产模式
+```bash
+# 开发模式：ts-node-dev 热重载
+npm run dev
+
+# 编译：生成 dist/ 目录
+npm run build
+
+# 生产模式：运行编译后的代码
+npm start
+```

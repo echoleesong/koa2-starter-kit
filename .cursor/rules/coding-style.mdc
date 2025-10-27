@@ -1,29 +1,37 @@
 ---
-description: Koa2 项目编程范式与代码风格规范
+description: Koa2 + TypeScript 项目编程范式与代码风格规范
 alwaysApply: true
 ---
 
-# 编程范式与代码风格
+# 编程范式与代码风格（TypeScript 版本）
 
-## 1. 函数式编程原则
+## 1. 函数式编程 + TypeScript 原则
 
-采用**函数式编程写法**（使用 `const` 定义函数，而非 `class` 类），遵循以下原则：
+采用**函数式编程写法 + TypeScript 类型注解**，遵循以下原则：
 - **函数式声明**: 使用 `const functionName = () => {}` 而非 `class` 类
+- **类型注解**: 所有函数参数和返回值必须添加类型注解
 - **不可变性**: 避免直接修改数据，使用对象展开等方式创建新对象
 - **函数组合**: 通过小函数组合实现复杂功能
 - **高阶函数**: 利用 map、filter、reduce 等高阶函数处理数据
+- **类型安全**: 充分利用 TypeScript 的类型系统保证代码安全
 
-## 2. Controller 层规范
+## 2. Controller 层规范（TypeScript）
 
 - 使用函数式写法定义控制器方法
+- 添加完整的类型注解（参数和返回值）
 - 不直接操作外部状态
 - 通过参数传递依赖，便于测试
 - 使用 Koa2 原生 `ctx.status` 和 `ctx.body` 统一返回格式
+- 使用类型断言确保响应格式符合 `ApiResponse` 接口
 
-**示例**：
-```javascript
-const createUser = async (ctx) => {
-  const userData = ctx.request.body;
+**TypeScript 示例**：
+```typescript
+import { Context } from 'koa';
+import * as userService from './user.service';
+import { ApiResponse, UserAttributes } from '../../types';
+
+export const createUser = async (ctx: Context): Promise<void> => {
+  const userData = ctx.request.body as any; // 或使用验证库
   const result = await userService.createUser(userData);
   
   ctx.status = 200;
@@ -37,29 +45,166 @@ const createUser = async (ctx) => {
 };
 ```
 
-## 3. Service 层规范
+## 3. Service 层规范（TypeScript）
 
 - 编写纯函数业务逻辑
+- 明确函数参数和返回值类型
 - 使用函数组合处理复杂逻辑
 - 避免直接修改输入参数
 - 统一错误处理方式
+- 返回类型明确的数据对象
 
-**示例**：
-```javascript
-const createUser = async (userData) => {
-  const user = await User.create(userData);
-  return user;
+**TypeScript 示例**：
+```typescript
+import { User } from '../../db';
+import { UserCreationAttributes, UserAttributes } from '../../types';
+
+export const createUser = async (
+  userData: UserCreationAttributes
+): Promise<UserAttributes> => {
+  try {
+    const user = await User.create(userData);
+    return user.toJSON() as UserAttributes;
+  } catch (error: any) {
+    console.error('创建用户失败:', error);
+    throw new Error('创建用户失败，请检查您的输入。');
+  }
+};
+
+export const findUserById = async (
+  id: number
+): Promise<UserAttributes | null> => {
+  const user = await User.findByPk(id);
+  return user ? (user.toJSON() as UserAttributes) : null;
 };
 ```
 
-## 4. 总体开发原则
+## 3.1 类型注解规范
+- **必须添加类型注解的场景**：
+  - 所有导出的函数
+  - 函数参数
+  - 函数返回值（特别是 Promise 类型）
+  - 公共 API 接口
 
+- **可以省略类型注解的场景**：
+  - 简单的局部变量（可推断）
+  - 字面量赋值
+
+## 4. TypeScript 特定规范
+
+### 4.1 类型定义位置
+- 所有公共类型统一定义在 `src/types/index.ts`
+- 模块私有类型可以定义在模块内部
+- 使用 `interface` 定义对象类型
+- 使用 `type` 定义联合类型和基础类型别名
+
+### 4.2 避免使用 any
+```typescript
+// ❌ 避免
+const processData = (data: any) => { /* ... */ };
+
+// ✅ 推荐：使用具体类型
+const processData = (data: UserAttributes) => { /* ... */ };
+
+// ✅ 或使用 unknown
+const processData = (data: unknown) => {
+  if (isValidData(data)) {
+    // 类型守卫后安全使用
+  }
+};
+```
+
+### 4.3 导入导出规范
+```typescript
+// ✅ 命名导出（推荐用于函数）
+export const createUser = async () => { /* ... */ };
+export const findUser = async () => { /* ... */ };
+
+// ✅ 默认导出（推荐用于路由、配置）
+export default router;
+
+// ✅ 类型导出
+export type { UserAttributes, ApiResponse };
+```
+
+### 4.4 异步函数类型
+```typescript
+// ✅ 明确 Promise 返回类型
+const fetchData = async (): Promise<UserAttributes[]> => {
+  const users = await User.findAll();
+  return users.map(u => u.toJSON() as UserAttributes);
+};
+```
+
+## 5. 总体开发原则
+
+- **类型优先**：充分利用 TypeScript 类型系统，避免使用 any
 - **可测试性**：编写可测试的代码，组件应保持单一职责
 - **代码简洁**：保持代码简洁明了，遵循 KISS 原则（保持简单直接）
 - **命名规范**：使用描述性的变量、函数和类名，反映其用途和含义
-- **注释文档**：为复杂逻辑添加注释，编写清晰的文档说明功能和用法
-- **风格一致**：遵循项目或语言的官方风格指南和代码约定
-- **利用生态**：优先使用成熟的库和工具，避免不必要的自定义实现
+- **类型即文档**：良好的类型定义本身就是最好的文档
+- **注释文档**：为复杂逻辑添加 JSDoc 注释，包含类型信息
+- **风格一致**：遵循 TypeScript 和项目的代码约定
+- **利用生态**：优先使用有类型定义的成熟库
 - **架构设计**：考虑代码的可维护性、可扩展性和性能需求
 - **版本控制**：编写有意义的提交信息，保持逻辑相关的更改在同一提交中
-- **异常处理**：正确处理边缘情况和错误，提供有用的错误信息
+- **异常处理**：使用类型安全的错误处理方式
+
+## 6. 代码示例对比
+
+### 6.1 JavaScript vs TypeScript
+
+**JavaScript (旧版)**:
+```javascript
+const getUserList = async (page, limit) => {
+  const offset = (page - 1) * limit;
+  const result = await User.findAndCountAll({ limit, offset });
+  return result;
+};
+```
+
+**TypeScript (新版)**:
+```typescript
+interface PaginationParams {
+  page: number;
+  limit: number;
+}
+
+interface PaginatedResult<T> {
+  count: number;
+  rows: T[];
+}
+
+const getUserList = async (
+  params: PaginationParams
+): Promise<PaginatedResult<UserAttributes>> => {
+  const { page, limit } = params;
+  const offset = (page - 1) * limit;
+  const result = await User.findAndCountAll({ limit, offset });
+  
+  return {
+    count: result.count,
+    rows: result.rows.map(u => u.toJSON() as UserAttributes)
+  };
+};
+```
+
+### 6.2 类型守卫示例
+```typescript
+function isUserAttributes(obj: any): obj is UserAttributes {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    typeof obj.id === 'number' &&
+    typeof obj.username === 'string'
+  );
+}
+
+// 使用类型守卫
+const processUser = (data: unknown) => {
+  if (isUserAttributes(data)) {
+    // TypeScript 知道这里 data 是 UserAttributes 类型
+    console.log(data.username);
+  }
+};
+```

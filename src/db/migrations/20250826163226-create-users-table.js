@@ -32,7 +32,7 @@ module.exports = {
         allowNull: false,
         comment: '加密后的密码哈希',
       },
-      phoneNumber: {
+      phone_number: {
         type: Sequelize.STRING(20),
         unique: true,
         comment: '手机号码',
@@ -43,7 +43,7 @@ module.exports = {
         defaultValue: '',
         comment: '用户昵称',
       },
-      avatarUrl: {
+      avatar_url: {
         type: Sequelize.STRING,
         defaultValue: '',
         comment: '用户头像URL',
@@ -54,21 +54,21 @@ module.exports = {
         defaultValue: 'active',
         comment: '用户状态: active-启用, inactive-禁用, banned-封禁',
       },
-      lastLoginAt: {
+      last_login_at: {
         type: Sequelize.DATE,
         comment: '最后登录时间',
       },
-      // 时间戳字段
-      createdAt: {
+      // 时间戳字段（使用蛇形命名）
+      created_at: {
         allowNull: false,
         type: Sequelize.DATE,
       },
-      updatedAt: {
+      updated_at: {
         allowNull: false,
         type: Sequelize.DATE,
       },
       // 软删除字段
-      deletedAt: {
+      deleted_at: {
         type: Sequelize.DATE,
       },
     });

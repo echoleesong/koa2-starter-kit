@@ -1,18 +1,32 @@
 ---
-description: Koa2 项目工具链与代码质量规范
+description: Koa2 + TypeScript 项目工具链与代码质量规范
 alwaysApply: false
 ---
 
-# 工具链与代码质量
+# 工具链与代码质量（TypeScript 版本）
 
 ## 1. 开发工具
 
-- **ESLint**: 代码质量检查工具
+### 1.1 核心工具
+- **TypeScript**: 强类型语言编译器
+- **ts-node**: TypeScript 运行时
+- **ts-node-dev**: 开发环境热重载工具（支持 TypeScript）
+- **ESLint**: 代码质量检查工具（带 TypeScript 支持）
 - **Prettier**: 代码格式化工具
 - **Husky**: Git hooks 管理工具
-- **Nodemon**: 开发环境热重载工具
-- **Jest**: 单元测试框架
-- **TypeScript**: 强类型语言
+- **Jest**: 单元测试框架（带 TypeScript 支持）
+
+### 1.2 TypeScript 相关依赖
+```bash
+# 核心依赖
+npm install -D typescript ts-node ts-node-dev
+
+# 类型定义
+npm install -D @types/node @types/koa @types/koa-router @types/koa-bodyparser @types/bcrypt
+
+# ESLint TypeScript 支持
+npm install -D @typescript-eslint/parser @typescript-eslint/eslint-plugin
+```
 
 ## 2. API 文档
 
@@ -109,45 +123,79 @@ const comparePassword = async (password, hashedPassword) => {
 
 在完成代码编写后，应进行代码质量检查，确保代码符合规范和最佳实践。
 
-### 4.1 ESLint 配置
+### 4.1 TypeScript 配置 (tsconfig.json) ⭐ 重要
 
-```javascript
-module.exports = {
-  env: {
-    node: true,
-    es2021: true,
-    jest: true
+```json
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "commonjs",
+    "lib": ["ES2020"],
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "moduleResolution": "node",
+    "allowSyntheticDefaultImports": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    }
   },
-  extends: [
-    'eslint:recommended',
-    'plugin:prettier/recommended'
-  ],
-  parserOptions: {
-    ecmaVersion: 12,
-    sourceType: 'module'
-  },
-  rules: {
-    'no-console': process.env.NODE_ENV === 'production' ? 'warn' : 'off',
-    'no-unused-vars': 'warn',
-    'prefer-const': 'error'
-  }
-};
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "**/*.test.ts"]
+}
 ```
 
-### 4.2 Prettier 配置
+### 4.2 ESLint 配置（TypeScript 版本）
+
+```json
+{
+  "parser": "@typescript-eslint/parser",
+  "parserOptions": {
+    "ecmaVersion": 2020,
+    "sourceType": "module",
+    "project": "./tsconfig.json"
+  },
+  "extends": [
+    "eslint:recommended",
+    "plugin:@typescript-eslint/recommended",
+    "prettier"
+  ],
+  "plugins": ["@typescript-eslint"],
+  "rules": {
+    "@typescript-eslint/explicit-function-return-type": "off",
+    "@typescript-eslint/no-explicit-any": "warn",
+    "@typescript-eslint/no-unused-vars": ["error", { "argsIgnorePattern": "^_" }],
+    "@typescript-eslint/no-non-null-assertion": "warn"
+  },
+  "env": {
+    "node": true,
+    "es6": true
+  }
+}
+```
+
+### 4.3 Prettier 配置
 
 ```json
 {
   "semi": true,
   "trailingComma": "es5",
   "singleQuote": true,
-  "printWidth": 100,
+  "printWidth": 90,
   "tabWidth": 2,
   "arrowParens": "always"
 }
 ```
 
-### 4.3 Husky Git Hooks
+### 4.4 Husky Git Hooks（TypeScript 版本）
 
 ```json
 {
@@ -158,7 +206,7 @@ module.exports = {
     }
   },
   "lint-staged": {
-    "*.js": [
+    "*.ts": [
       "eslint --fix",
       "prettier --write"
     ]
@@ -166,18 +214,116 @@ module.exports = {
 }
 ```
 
-## 5. 代码检查命令
+## 5. TypeScript 开发命令
 
+### 5.1 开发与编译
 ```bash
-# ESLint 检查
+# 开发模式（热重载）
+npm run dev
+# 执行：ts-node-dev --respawn --transpile-only src/app.ts
+
+# 编译 TypeScript
+npm run build
+# 执行：tsc
+
+# 生产模式（运行编译后的代码）
+npm start
+# 执行：node dist/app.js
+```
+
+### 5.2 代码质量检查
+```bash
+# TypeScript 类型检查
+tsc --noEmit
+
+# ESLint 检查（TypeScript）
 npm run lint
+# 执行：eslint --ext .ts src/
 
-# ESLint 自动修复
-npm run lint:fix
-
-# Prettier 格式化
+# Prettier 格式化（TypeScript）
 npm run format
+# 执行：prettier --write "src/**/*.ts"
 
-# 代码质量检查（包含 lint 和 format）
-npm run quality
+# 完整检查（编译 + Lint）
+npm run build && npm run lint
+```
+
+### 5.3 数据库迁移
+```bash
+# 执行迁移
+npm run migrate
+
+# 回滚迁移
+npm run migrate:undo
+```
+
+## 6. VS Code 配置推荐
+
+### 6.1 必装插件
+- **TypeScript Vue Plugin (Volar)**
+- **ESLint**
+- **Prettier - Code formatter**
+- **Path Intellisense**
+
+### 6.2 settings.json 配置
+```json
+{
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": true
+  },
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.preferences.importModuleSpecifier": "relative",
+  "[typescript]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  }
+}
+```
+
+## 7. TypeScript 调试配置
+
+### 7.1 launch.json（VS Code）
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Debug TypeScript",
+      "runtimeArgs": ["-r", "ts-node/register"],
+      "args": ["${workspaceFolder}/src/app.ts"],
+      "sourceMaps": true,
+      "cwd": "${workspaceRoot}",
+      "protocol": "inspector",
+      "env": {
+        "NODE_ENV": "development"
+      }
+    }
+  ]
+}
+```
+
+## 8. 性能优化建议
+
+### 8.1 编译优化
+```json
+// tsconfig.json
+{
+  "compilerOptions": {
+    "incremental": true,           // 增量编译
+    "skipLibCheck": true,          // 跳过库类型检查
+    "isolatedModules": true        // 每个文件作为单独模块
+  }
+}
+```
+
+### 8.2 开发模式优化
+```bash
+# 使用 --transpile-only 跳过类型检查（更快）
+ts-node-dev --respawn --transpile-only src/app.ts
+
+# 单独运行类型检查
+tsc --noEmit
 ```

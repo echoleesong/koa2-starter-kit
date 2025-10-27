@@ -1,0 +1,631 @@
+---
+description: TypeScript 开发规范
+globs:
+  - "**/*.ts"
+  - "**/*.tsx"
+---
+
+# TypeScript 开发规范
+
+## 1. 类型定义原则
+
+### 1.1 类型优先
+- **显式类型注解**：对于公共 API、函数参数和返回值，必须显式声明类型
+- **避免 any**：除非绝对必要，禁止使用 `any` 类型
+- **使用 unknown**：当类型真的不确定时，优先使用 `unknown` 而非 `any`
+- **类型推断**：对于简单的局部变量，可以依赖 TypeScript 的类型推断
+
+```typescript
+// ✅ 好的做法
+export const createUser = async (
+  userData: UserCreationAttributes
+): Promise<UserAttributes> => {
+  const newUser = await User.create(userData);
+  return newUser.toJSON() as UserAttributes;
+};
+
+// ❌ 避免
+export const createUser = async (userData: any): Promise<any> => {
+  // ...
+};
+```
+
+### 1.2 类型定义位置
+- 所有公共类型统一定义在 `src/types/index.ts`
+- 模块私有类型可以定义在模块内部
+- 使用 `interface` 定义对象类型
+- 使用 `type` 定义联合类型、交叉类型和基础类型别名
+
+```typescript
+// src/types/index.ts
+export interface ApiResponse<T = any> {
+  success: boolean;
+  code: number;
+  message: string;
+  data: T | null;
+  timestamp: string;
+}
+
+export type UserStatus = 'active' | 'inactive' | 'banned';
+```
+
+## 2. 函数式编程 + TypeScript
+
+### 2.1 函数声明
+使用 `const` 声明函数，并添加完整的类型注解：
+
+```typescript
+// ✅ 推荐：函数式声明 + 类型注解
+export const findUserById = async (
+  id: number
+): Promise<UserAttributes | null> => {
+  const user = await User.findByPk(id);
+  return user ? (user.toJSON() as UserAttributes) : null;
+};
+
+// ❌ 不推荐：缺少返回值类型
+export const findUserById = async (id: number) => {
+  // ...
+};
+```
+
+### 2.2 高阶函数类型
+```typescript
+// 函数作为参数
+type Validator<T> = (value: T) => boolean;
+
+const validateData = <T>(
+  data: T,
+  validators: Validator<T>[]
+): boolean => {
+  return validators.every(validator => validator(data));
+};
+
+// 函数作为返回值
+type Middleware = (ctx: Context, next: Next) => Promise<void>;
+
+const createLogger = (options: LoggerOptions): Middleware => {
+  return async (ctx, next) => {
+    // ...
+  };
+};
+```
+
+## 3. 类型安全最佳实践
+
+### 3.1 泛型使用
+充分利用泛型提高代码复用性：
+
+```typescript
+// 通用响应类型
+interface ApiResponse<T = any> {
+  success: boolean;
+  code: number;
+  data: T | null;
+}
+
+// 分页响应
+interface PaginatedResponse<T> {
+  total: number;
+  page: number;
+  limit: number;
+  items: T[];
+}
+
+// 使用泛型
+const getUsers = async (): Promise<ApiResponse<PaginatedResponse<UserAttributes>>> => {
+  // ...
+};
+```
+
+### 3.2 类型守卫
+使用类型守卫确保运行时类型安全：
+
+```typescript
+// 类型判断函数
+function isUserAttributes(obj: any): obj is UserAttributes {
+  return (
+    typeof obj === 'object' &&
+    obj !== null &&
+    typeof obj.id === 'number' &&
+    typeof obj.username === 'string'
+  );
+}
+
+// 使用类型守卫
+const processUser = (data: unknown) => {
+  if (isUserAttributes(data)) {
+    // 这里 TypeScript 知道 data 是 UserAttributes 类型
+    console.log(data.username);
+  }
+};
+```
+
+### 3.3 非空断言
+谨慎使用非空断言操作符：
+
+```typescript
+// ⚠️ 仅在确定值不为 null/undefined 时使用
+const user = await User.findByPk(id);
+console.log(user!.username); // 不推荐
+
+// ✅ 推荐：使用可选链和空值合并
+console.log(user?.username ?? '匿名用户');
+```
+
+## 4. 接口与类型别名
+
+### 4.1 Interface vs Type
+
+**优先使用 Interface**：
+- 定义对象结构
+- 需要扩展和实现的场景
+- 公共 API 定义
+
+```typescript
+// ✅ 使用 interface
+interface UserAttributes {
+  id: number;
+  username: string;
+  email: string;
+}
+
+// 扩展接口
+interface AdminUser extends UserAttributes {
+  permissions: string[];
+}
+```
+
+**使用 Type**：
+- 联合类型
+- 交叉类型
+- 映射类型
+- 基础类型别名
+
+```typescript
+// ✅ 使用 type
+type UserStatus = 'active' | 'inactive' | 'banned';
+type Result<T> = Success<T> | Failure;
+type ReadonlyUser = Readonly<UserAttributes>;
+```
+
+### 4.2 类型组合
+```typescript
+// 交叉类型
+type UserWithProfile = UserAttributes & {
+  profile: ProfileAttributes;
+};
+
+// 联合类型
+type ApiResult<T> = 
+  | { success: true; data: T }
+  | { success: false; error: string };
+
+// 工具类型
+type PartialUser = Partial<UserAttributes>;
+type RequiredUser = Required<UserAttributes>;
+type UserKeys = keyof UserAttributes;
+type UsernameOnly = Pick<UserAttributes, 'username' | 'email'>;
+type UserWithoutPassword = Omit<UserAttributes, 'password'>;
+```
+
+## 5. Sequelize + TypeScript
+
+### 5.1 模型定义
+```typescript
+import { Model, DataTypes, Sequelize } from 'sequelize';
+
+export default (sequelize: Sequelize) => {
+  class User extends Model<UserAttributes, UserCreationAttributes>
+    implements UserInstance {
+    // 声明所有字段
+    public id!: number;
+    public username!: string;
+    public email!: string;
+    
+    // 时间戳字段
+    public readonly createdAt!: Date;
+    public readonly updatedAt!: Date;
+    
+    // 实例方法
+    async comparePassword(password: string): Promise<boolean> {
+      return bcrypt.compare(password, this.password);
+    }
+    
+    // 关联方法
+    static associate(models: any) {
+      // 定义关联
+    }
+  }
+
+  User.init(
+    {
+      id: {
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true,
+      },
+      // ... 其他字段
+    },
+    {
+      sequelize,
+      modelName: 'User',
+      tableName: 'tb_user',
+      underscored: true, // 自动转换驼峰为蛇形
+    }
+  );
+
+  return User;
+};
+```
+
+### 5.2 数据库字段映射
+驼峰命名（代码）↔ 蛇形命名（数据库）：
+
+```typescript
+// 方式一：使用 field 属性
+phoneNumber: {
+  type: DataTypes.STRING(20),
+  field: 'phone_number',  // 必须显式映射
+  comment: '手机号码'
+}
+
+// 方式二：使用 underscored 全局配置
+{
+  sequelize,
+  modelName: 'User',
+  underscored: true,  // 自动转换所有字段
+}
+```
+
+## 6. Koa + TypeScript
+
+### 6.1 Context 类型
+```typescript
+import { Context, Next } from 'koa';
+
+// 基础使用
+const middleware = async (ctx: Context, next: Next): Promise<void> => {
+  ctx.status = 200;
+  ctx.body = { message: 'Hello' };
+  await next();
+};
+
+// 扩展 Context
+interface AppContext extends Context {
+  user?: UserAttributes;
+  session?: SessionData;
+}
+
+const authMiddleware = async (ctx: AppContext, next: Next): Promise<void> => {
+  ctx.user = await getUserFromToken(ctx.headers.authorization);
+  await next();
+};
+```
+
+### 6.2 路由类型
+```typescript
+import Router from 'koa-router';
+import * as userController from './user.controller';
+
+const router = new Router({ prefix: '/users' });
+
+// 路由定义
+router.post('/', userController.createUser);
+router.get('/:id', userController.getUserById);
+```
+
+### 6.3 中间件类型
+```typescript
+import { Middleware } from 'koa';
+
+// 中间件工厂函数
+const createLogger = (options: LoggerOptions): Middleware => {
+  return async (ctx, next) => {
+    const start = Date.now();
+    await next();
+    const ms = Date.now() - start;
+    console.log(`${ctx.method} ${ctx.url} - ${ms}ms`);
+  };
+};
+```
+
+## 7. 错误处理
+
+### 7.1 自定义错误类型
+```typescript
+// 定义错误类型
+export class AppError extends Error {
+  constructor(
+    public statusCode: number,
+    public message: string,
+    public isOperational: boolean = true
+  ) {
+    super(message);
+    Object.setPrototypeOf(this, AppError.prototype);
+  }
+}
+
+export class ValidationError extends AppError {
+  constructor(message: string) {
+    super(422, message);
+  }
+}
+
+export class NotFoundError extends AppError {
+  constructor(message: string) {
+    super(404, message);
+  }
+}
+```
+
+### 7.2 错误处理中间件
+```typescript
+const errorHandler = async (ctx: Context, next: Next): Promise<void> => {
+  try {
+    await next();
+  } catch (err: unknown) {
+    if (err instanceof AppError) {
+      ctx.status = err.statusCode;
+      ctx.body = {
+        success: false,
+        code: err.statusCode,
+        message: err.message,
+        data: null,
+        timestamp: new Date().toISOString(),
+      } as ApiResponse;
+    } else if (err instanceof Error) {
+      ctx.status = 500;
+      ctx.body = {
+        success: false,
+        code: 500,
+        message: process.env.NODE_ENV === 'development' 
+          ? err.message 
+          : 'Internal Server Error',
+        data: null,
+        timestamp: new Date().toISOString(),
+      } as ApiResponse;
+    }
+  }
+};
+```
+
+## 8. 异步操作类型
+
+### 8.1 Promise 类型
+```typescript
+// 明确 Promise 返回类型
+const fetchUser = async (id: number): Promise<UserAttributes | null> => {
+  const user = await User.findByPk(id);
+  return user ? user.toJSON() as UserAttributes : null;
+};
+
+// Promise.all 类型推断
+const [users, posts] = await Promise.all([
+  User.findAll(),  // Promise<User[]>
+  Post.findAll(),  // Promise<Post[]>
+]);
+```
+
+### 8.2 异步函数类型
+```typescript
+// 定义异步函数类型
+type AsyncHandler<T> = (data: T) => Promise<void>;
+
+const processUsers = async (
+  users: UserAttributes[],
+  handler: AsyncHandler<UserAttributes>
+): Promise<void> => {
+  for (const user of users) {
+    await handler(user);
+  }
+};
+```
+
+## 9. 配置与环境变量
+
+### 9.1 环境变量类型
+```typescript
+// src/types/env.d.ts
+declare namespace NodeJS {
+  interface ProcessEnv {
+    NODE_ENV: 'development' | 'test' | 'production';
+    APP_PORT: string;
+    DB_HOST: string;
+    DB_PORT: string;
+    DB_USER: string;
+    DB_PASSWORD: string;
+    DB_NAME: string;
+  }
+}
+
+// 使用环境变量时会有类型提示
+const port = parseInt(process.env.APP_PORT, 10);
+```
+
+## 10. 实用工具类型
+
+### 10.1 常用工具类型
+```typescript
+// 深度只读
+type DeepReadonly<T> = {
+  readonly [P in keyof T]: T[P] extends object
+    ? DeepReadonly<T[P]>
+    : T[P];
+};
+
+// 深度可选
+type DeepPartial<T> = {
+  [P in keyof T]?: T[P] extends object
+    ? DeepPartial<T[P]>
+    : T[P];
+};
+
+// 提取 Promise 返回类型
+type UnwrapPromise<T> = T extends Promise<infer U> ? U : T;
+
+// 函数返回类型
+type ReturnTypeOf<T> = T extends (...args: any[]) => infer R ? R : never;
+```
+
+## 11. 代码组织
+
+### 11.1 文件结构
+```
+src/
+├── types/              # 类型定义
+│   ├── index.ts       # 公共类型
+│   ├── models.ts      # 模型类型
+│   ├── api.ts         # API 类型
+│   └── env.d.ts       # 环境变量类型声明
+├── api/               # API 层
+├── db/                # 数据库层
+└── utils/             # 工具函数
+```
+
+### 11.2 导入导出
+```typescript
+// 命名导出（推荐）
+export const createUser = async () => { /* ... */ };
+export const findUser = async () => { /* ... */ };
+
+// 默认导出（用于类、配置对象）
+export default router;
+
+// 类型导出
+export type { UserAttributes, ApiResponse };
+export interface { UserCreationAttributes };
+```
+
+## 12. 开发工具配置
+
+### 12.1 tsconfig.json 关键配置
+```json
+{
+  "compilerOptions": {
+    "strict": true,                    // 启用所有严格类型检查
+    "noImplicitAny": true,            // 禁止隐式 any
+    "strictNullChecks": true,         // 严格的 null 检查
+    "strictFunctionTypes": true,      // 严格的函数类型检查
+    "noUnusedLocals": true,           // 检查未使用的局部变量
+    "noUnusedParameters": true,       // 检查未使用的参数
+    "noImplicitReturns": true,        // 检查函数返回值
+    "esModuleInterop": true           // ESM 互操作
+  }
+}
+```
+
+### 12.2 ESLint TypeScript 规则
+```json
+{
+  "rules": {
+    "@typescript-eslint/no-explicit-any": "warn",
+    "@typescript-eslint/no-unused-vars": "error",
+    "@typescript-eslint/explicit-function-return-type": "off",
+    "@typescript-eslint/no-non-null-assertion": "warn"
+  }
+}
+```
+
+## 13. 测试中的 TypeScript
+
+### 13.1 测试类型
+```typescript
+import { describe, test, expect } from '@jest/globals';
+
+describe('User Service', () => {
+  test('should create user', async () => {
+    const userData: UserCreationAttributes = {
+      username: 'testuser',
+      email: 'test@example.com',
+      password: 'password123',
+    };
+    
+    const user = await createUser(userData);
+    
+    expect(user).toBeDefined();
+    expect(user.username).toBe('testuser');
+  });
+});
+```
+
+## 14. 性能优化
+
+### 14.1 类型断言优化
+```typescript
+// ❌ 避免：重复类型转换
+const users = (await User.findAll()).map(u => u.toJSON() as UserAttributes);
+
+// ✅ 推荐：提取转换函数
+const toUserAttributes = (user: User): UserAttributes => 
+  user.toJSON() as UserAttributes;
+
+const users = (await User.findAll()).map(toUserAttributes);
+```
+
+## 15. 常见陷阱
+
+### 15.1 避免类型断言滥用
+```typescript
+// ❌ 危险：可能导致运行时错误
+const user = data as UserAttributes;
+
+// ✅ 安全：使用类型守卫
+if (isUserAttributes(data)) {
+  const user = data;
+}
+```
+
+### 15.2 避免 any 传播
+```typescript
+// ❌ any 传播
+const processData = (data: any) => {
+  const result = transform(data); // result 也是 any
+  return result;
+};
+
+// ✅ 明确类型
+const processData = (data: unknown): ProcessedData => {
+  if (!isValidData(data)) {
+    throw new Error('Invalid data');
+  }
+  const result = transform(data);
+  return result;
+};
+```
+
+## 16. 文档注释
+
+### 16.1 JSDoc + TypeScript
+```typescript
+/**
+ * 创建新用户
+ * @param userData - 用户数据对象
+ * @returns 创建的用户信息
+ * @throws {ValidationError} 当用户数据验证失败时
+ * @example
+ * ```typescript
+ * const user = await createUser({
+ *   username: 'john',
+ *   email: 'john@example.com',
+ *   password: 'password123'
+ * });
+ * ```
+ */
+export const createUser = async (
+  userData: UserCreationAttributes
+): Promise<UserAttributes> => {
+  // ...
+};
+```
+
+## 总结
+
+TypeScript 开发核心原则：
+1. ✅ **类型优先**：显式声明类型，避免 any
+2. ✅ **函数式 + 类型**：保持函数式风格，添加完整类型注解
+3. ✅ **统一类型定义**：公共类型集中管理
+4. ✅ **利用类型推断**：简单场景依赖推断
+5. ✅ **类型守卫**：确保运行时类型安全
+6. ✅ **合理使用泛型**：提高代码复用性
+7. ✅ **严格模式**：启用 TypeScript 严格检查
